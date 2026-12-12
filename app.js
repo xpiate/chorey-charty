@@ -1,5 +1,6 @@
 {
-const D=['mon','tue','wed','thu','fri'],DN=['Monday','Tuesday','Wednesday','Thursday','Friday'],DS=['Mon','Tue','Wed','Thu','Fri'];
+const D=['mon','tue','wed','thu','fri','sat','sun'],DN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],DS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const WEEKDAYS=D.slice(0,5),WEEKENDS=D.slice(5);
 const SEED=[
  {name:'Make your bed'},
  {name:'Tidy bedroom',steps:['Dirty clothes in the hamper','Toys and books put away','Nothing left on the floor','Desk cleared and wiped','Bedroom trash emptied']},
@@ -12,31 +13,37 @@ const SHP=[['star','Stars'],['heart','Hearts'],['flower','Flowers'],['paw','Paw 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
-const mk=(o,i)=>({id:uid(),name:o.name,order:i,steps:(o.steps||[]).map(t=>({id:uid(),t})),done:{}});
+const mk=(o,i)=>({id:uid(),name:o.name,order:i,days:(o.days||D).slice(),steps:(o.steps||[]).map(t=>({id:uid(),t})),done:{}});
 const clone=o=>JSON.parse(JSON.stringify(o));
 const inRange=(v,n,d)=>Number.isInteger(v)&&v>=0&&v<n?v:d;
-const normC=c=>({id:String(c.id||uid()),name:String(c.name||'Untitled chore'),order:+c.order||0,
+// chores saved before weekends existed have no days, so they stay Monday to Friday
+const normDays=v=>{if(!Array.isArray(v))return WEEKDAYS.slice();const ds=D.filter(d=>v.includes(d));return ds.length?ds:WEEKDAYS.slice()};
+const normC=c=>({id:String(c.id||uid()),name:String(c.name||'Untitled chore'),order:+c.order||0,days:normDays(c.days),
  steps:Array.isArray(c.steps)?c.steps.filter(s=>s&&s.id).map(s=>({id:String(s.id),t:String(s.t||'')})):[],
  done:Object.fromEntries(D.map(d=>[d,Array.isArray(c.done&&c.done[d])?c.done[d].map(String):[]]))});
 const done=(c,d)=>(c.done[d]||(c.done[d]=[]));
 const prog=(c,d)=>{const v=done(c,d);if(!c.steps.length)return{n:v.includes('*')?1:0,t:1};return{n:c.steps.filter(s=>v.includes(s.id)).length,t:c.steps.length}};
 const full=(c,d)=>{const p=prog(c,d);return p.n===p.t};
-const count=sh=>sh.chores.reduce((s,c)=>s+D.filter(d=>full(c,d)).length,0);
+const on=(c,d)=>c.days.includes(d);                              // is this chore scheduled that day?
+const due=(sh,d)=>sh.chores.filter(c=>on(c,d));
+const count=sh=>sh.chores.reduce((s,c)=>s+c.days.filter(d=>full(c,d)).length,0);
+const total=sh=>sh.chores.reduce((s,c)=>s+c.days.length,0);
 const ticked=sh=>sh.chores.some(c=>D.some(d=>done(c,d).length));
 
 /* weeks: each chart remembers the Monday of the week it shows (local dates, "2026-12-7") */
-const now=new Date(),wd=now.getDay(),today=wd>=1&&wd<=5?wd-1:-1;
+const now=new Date(),wd=now.getDay(),today=(wd+6)%7;     // 0 = Monday … 6 = Sunday
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const k2d=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const d2k=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 const validK=k=>typeof k==='string'&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)&&!isNaN(k2d(k));
-const mon=addD(now,-((wd+6)%7)+(wd===6||wd===0?7:0)); // this week's Monday; on a weekend, the coming Monday
+const mon=addD(now,-today); // this week's Monday
 const WK=d2k(mon);
 const fmt=(d,o)=>d.toLocaleDateString(undefined,o);
-const weekLabel=k=>{const a=k2d(k),b=addD(a,4);return fmt(a,{month:'long',day:'numeric'})+' – '+fmt(b,b.getMonth()===a.getMonth()?{day:'numeric'}:{month:'long',day:'numeric'})};
+const weekLabel=k=>{const a=k2d(k),b=addD(a,6);return fmt(a,{month:'long',day:'numeric'})+' – '+fmt(b,b.getMonth()===a.getMonth()?{day:'numeric'}:{month:'long',day:'numeric'})};
 const stale=sh=>k2d(sh.weekOf)<mon;                       // the chart's week is over
 const nextWeek=sh=>stale(sh)?WK:d2k(addD(k2d(sh.weekOf),7)); // where Clear week moves a chart
 let tcol=-1;                                               // today's column, only when the chart shows this week
+const dayLabel=d=>fmt(d,{weekday:'long',month:'long',day:'numeric'});
 
 /* state, saved on this device */
 const KEY='chorechart.v2';
@@ -51,10 +58,13 @@ function normState(s){
   shape:SHP.some(x=>x[0]===sh.shape)?sh.shape:'star',
   weekOf:validK(sh.weekOf)?sh.weekOf:validK(s.week)?s.week:WK,
   chores:Array.isArray(sh.chores)?sh.chores.filter(Boolean).map(normC):[]}));
- return{v:2,active:inRange(s.active,sheets.length,0),dismissed:String(s.dismissed||''),sheets};
+ return{v:2,active:inRange(s.active,sheets.length,0),dismissed:String(s.dismissed||''),view:s.view==='today'?'today':'week',days7:!!s.days7,sheets};
 }
 try{state=normState(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){canSave=false}
 if(!state)state=fresh();
+// weekends used to count as the coming week; now Saturday and Sunday belong to this one, so bring
+// back charts that were moved ahead over the weekend and have no stickers yet (once)
+if(!state.days7){state.sheets.forEach(sh=>{if(sh.weekOf===d2k(addD(mon,7))&&!ticked(sh))sh.weekOf=WK});state.days7=true}
 let st=0;
 function save(now){clearTimeout(st);const w=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));canSave=true}catch(e){canSave=false;toast('Couldn’t save on this device — storage may be full or blocked.')}};now?w():st=setTimeout(w,250)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
@@ -69,6 +79,7 @@ const shapeName=sh=>SHP.find(x=>x[0]===sh.shape)[1];
 const sticker=sh=>`<svg class="st" aria-hidden="true"><use href="#sh-${sh.shape}"/></svg>`;
 const ring=p=>`<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="trk" cx="18" cy="18" r="15"/><circle class="bar" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${Math.round(p.n/p.t*100)} 100" transform="rotate(-90 18 18)"/></svg><b>${p.n}/${p.t}</b>`;
 function cell(sh,c,d,i){
+ if(!on(c,d))return `<td class="${i===tcol?'tod':''}"><span class="off" role="img" aria-label="${esc(c.name)}, ${DN[i]}: day off">—</span></td>`;
  const p=prog(c,d),f=p.n===p.t,lab=`${c.name}, ${DN[i]}: ${c.steps.length?p.n+' of '+p.t+' steps':f?'done':'not done'}`;
  const inner=f?sticker(sh):!c.steps.length?'':p.n?ring(p):`<b class="z">0/${p.t}</b>`;
  const fresh=popNext&&popNext.c===c.id&&popNext.d===d;
@@ -81,11 +92,11 @@ function applyTheme(sh){
  const dark=matchMedia('(prefers-color-scheme: dark)').matches;
  document.querySelector('meta[name=theme-color]').content=dark?'#141210':'#efe9dd';
 }
-// the day a tab counts: today on this week's chart, Friday on a past week, Monday on a week not started
-const tallyDay=sh=>sh.weekOf===WK&&today>=0?today:stale(sh)?4:0;
+// the day a tab counts: today on this week's chart, Sunday on a past week, Monday on a week not started
+const tallyDay=sh=>sh.weekOf===WK?today:stale(sh)?6:0;
 function renderTabs(){
  $('#tabs').innerHTML=state.sheets.map((sh,i)=>{
-  const st=`--tbL:${BGS[sh.bg][1]}`,td=tallyDay(sh),n=sh.chores.filter(c=>full(c,D[td])).length,tally=`<small aria-label="${n} of ${sh.chores.length} chores done ${DN[td]}">${n}/${sh.chores.length}</small>`,ic=`<svg aria-hidden="true" style="fill:${PAL[sh.col][1]}"><use href="#sh-${sh.shape}"/></svg>`;
+  const st=`--tbL:${BGS[sh.bg][1]}`,td=tallyDay(sh),dd=due(sh,D[td]),n=dd.filter(c=>full(c,D[td])).length,tally=`<small aria-label="${n} of ${dd.length} chores done ${DN[td]}">${n}/${dd.length}</small>`,ic=`<svg aria-hidden="true" style="fill:${PAL[sh.col][1]}"><use href="#sh-${sh.shape}"/></svg>`;
   return i===state.active
    ?`<div class="tab" role="tab" aria-selected="true" aria-controls="page" data-t="${i}" style="${st}">${ic}<input class="tabname" id="nm" type="text" value="${esc(sh.name)}" placeholder="Name" maxlength="30" autocomplete="off" enterkeyhint="done" aria-label="Name on this chart">${tally}</div>`
    :`<button class="tab" role="tab" aria-selected="false" aria-controls="page" data-t="${i}" style="${st}">${ic}<span>${esc(label(sh,i))}</span>${tally}</button>`;
@@ -100,16 +111,37 @@ function render(){
  $('#rm').hidden=state.sheets.length<2;
  document.title=sh.name.trim()?sh.name.trim()+'’s chores':'Chorey Charty';
  renderTabs();
- $('#hr').innerHTML='<th class="chore" scope="col">Chore</th>'+D.map((d,i)=>`<th scope="col" class="${i===tcol?'tod':''}">${DS[i]} ${addD(m0,i).getDate()}<small>${ch.filter(c=>full(c,d)).length}/${ch.length}</small></th>`).join('');
+ $('#hr').innerHTML='<th class="chore" scope="col">Chore</th>'+D.map((d,i)=>`<th scope="col" class="${i===tcol?'tod':''}">${DS[i]} ${addD(m0,i).getDate()}<small>${due(sh,d).length?due(sh,d).filter(c=>full(c,d)).length+'/'+due(sh,d).length:'–'}</small></th>`).join('');
  const src=state.sheets.map((s,i)=>[s,i]).filter(([s,i])=>i!==state.active&&s.chores.length);
  $('#tb').innerHTML=ch.length?ch.map(c=>`<tr data-r="${esc(c.id)}"><th class="chore" scope="row"><div class="cr"><button class="grip" data-g="${esc(c.id)}" aria-label="Move ${esc(c.name)} (drag, or use the up and down arrow keys)" title="Drag to reorder"><svg viewBox="0 0 12 22" aria-hidden="true"><circle cx="3" cy="4" r="2"/><circle cx="9" cy="4" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="9" cy="11" r="2"/><circle cx="3" cy="18" r="2"/><circle cx="9" cy="18" r="2"/></svg></button><button class="name" data-e="${esc(c.id)}"><span>${esc(c.name)}</span>${c.steps.length?`<small>☰ ${c.steps.length}-step checklist</small>`:''}</button></div></th>${D.map((d,i)=>cell(sh,c,d,i)).join('')}</tr>`).join('')
-  +'<tr class="addrow"><td colspan="6"><button data-new>+ Add A Chore</button></td></tr>'
-  :`<tr><td colspan="6" class="empty"><p>No chores on this chart yet.</p><div class="tools" style="justify-content:center">${src.map(([s,i])=>`<button class="btn pri" data-copy="${i}">Copy ${esc(label(s,i))}’s Chores</button>`).join('')}<button class="btn${src.length?'':' pri'}" id="seed">Add 3 Starter Chores</button><button class="btn" data-new>+ Add Your Own</button></div></td></tr>`;
- const tot=ch.length*5,n=count(sh);
+  +'<tr class="addrow"><td colspan="8"><button data-new>+ Add A Chore</button></td></tr>'
+  :`<tr><td colspan="8" class="empty"><p>No chores on this chart yet.</p><div class="tools" style="justify-content:center">${src.map(([s,i])=>`<button class="btn pri" data-copy="${i}">Copy ${esc(label(s,i))}’s Chores</button>`).join('')}<button class="btn${src.length?'':' pri'}" id="seed">Add 3 Starter Chores</button><button class="btn" data-new>+ Add Your Own</button></div></td></tr>`;
+ const tot=total(sh),n=count(sh);
+ renderToday(sh);
  $('#pl').textContent=`${shapeName(sh)} This Week`;
  $('#pt').textContent=`${n} of ${tot}`;$('#pb').style.width=(tot?n/tot*100:0)+'%';
  const old=state.dismissed!==WK&&state.sheets.some(s=>stale(s)&&ticked(s));
  $('#ban').innerHTML=old?'<div class="banner"><span>It’s a new week! Clear last week’s stickers?</span><div class="tools"><button class="btn" id="bnK">Keep Them</button><button class="btn pri" id="bnY">Clear Last Week’s</button></div></div>':'';
+}
+/* Today view: just today's chores, as big cards */
+function tcard(sh,c,d){
+ const i=D.indexOf(d),p=prog(c,d),f=p.n===p.t,lab=`${c.name}, ${DN[i]}: ${c.steps.length?p.n+' of '+p.t+' steps':f?'done':'not done'}`;
+ const inner=f?sticker(sh):!c.steps.length?'':p.n?ring(p):`<b class="z">0/${p.t}</b>`,fresh=popNext&&popNext.c===c.id&&popNext.d===d;
+ const sub=c.steps.length?`☰ ${p.n} of ${p.t} steps`:f?'Done!':'Tap when it’s done';
+ return `<button class="tcard${f?' on':''}${f&&fresh?' pop':''}" data-c="${esc(c.id)}" data-d="${d}" aria-label="${esc(lab)}"${c.steps.length?' aria-haspopup="dialog"':` aria-pressed="${f}"`}><span class="tbx">${inner}</span><span class="tnm"><b>${esc(c.name)}</b><small>${sub}</small></span></button>`;
+}
+function renderToday(sh){
+ const tv=state.view==='today';
+ $('#wv').hidden=tv;$('#tv').hidden=!tv;
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.view)));
+ $('#hint').textContent=tv?'Tap a chore when it’s done. Chores with a checklist open their steps. Switch to Week to see every day or edit chores.':'Tap a day to tick it off. A dash means a day off for that chore. Chores with a checklist open their steps and earn a sticker when every step is done. Tap a chore’s name to edit it.';
+ if(!tv)return;
+ if(sh.weekOf!==WK){
+  $('#tv').innerHTML=`<div class="tnote"><b>This chart is on the week of ${weekLabel(sh.weekOf)}.</b><p>${stale(sh)?'Use Clear Week below to start this week.':'It starts on '+dayLabel(k2d(sh.weekOf))+'.'}</p><button class="btn" data-view="week">Show The Week</button></div>`;return}
+ const d=D[today],list=due(sh,d).sort((a,b)=>a.order-b.order),n=list.filter(c=>full(c,d)).length;
+ $('#tv').innerHTML=`<div class="tvh"><b>${dayLabel(now)}</b><span>${list.length?`${n} of ${list.length} done`:''}</span></div>`
+  +(list.length?`<div class="tlist">${list.map(c=>tcard(sh,c,d)).join('')}</div>`:`<div class="tnote"><b>Nothing on this chart today.</b><p>Enjoy the day!</p></div>`)
+  +'<button class="tadd" data-new>+ Add A Chore</button>';
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme(S()));
 const dusty=$('#dusty');
@@ -129,8 +161,8 @@ function drawSteps(){
  $('#dsL').innerHTML=c.steps.map(s=>`<label class="chk${v.includes(s.id)?' ok':''}"><input type="checkbox" data-s="${esc(s.id)}"${v.includes(s.id)?' checked':''}><span>${esc(s.t)}</span></label>`).join('');
 }
 let popNext=null;
-const dayDone=(sh,d)=>sh.chores.length>0&&sh.chores.every(c=>full(c,d));
-const weekDone=sh=>D.every(d=>dayDone(sh,d));
+const dayDone=(sh,d)=>due(sh,d).length>0&&due(sh,d).every(c=>full(c,d));
+const weekDone=sh=>total(sh)>0&&D.every(d=>!due(sh,d).length||dayDone(sh,d));
 function changed(c,d,fn){
  const was=full(c,d),wasDay=dayDone(S(),d),wasWeek=weekDone(S());fn();if(!was&&full(c,d)){cheer();popNext={c:c.id,d}}save();render();popNext=null;
  if(!wasWeek&&weekDone(S()))finale();
@@ -193,11 +225,20 @@ function openEdit(id){
  const c=id?byId(id):null;edit=id||null;confirmDel=false;
  $('#deT').textContent=c?'Edit Chore':'New Chore';$('#eN').value=c?c.name:'';
  $('#eS').innerHTML=(c?c.steps:[]).map(srow).join('');
+ drawDays(c?c.days:D);
  $('#eD').hidden=!c;$('#eU').hidden=!c||S().chores[0]===c;$('#eD').textContent='Delete';
  $('#eBl').hidden=!!c||state.sheets.length<2;$('#eB').checked=false;
  $('#eBt').textContent=state.sheets.length===2?`Also add to ${label(state.sheets[1-state.active],1-state.active)}’s chart`:'Also add to everyone else’s chart';
  $('#de').showModal();
 }
+/* which days a chore happens */
+function drawDays(days){
+ $('#eW').innerHTML=D.map((d,i)=>`<button type="button" class="dchip" data-day="${d}" aria-pressed="${days.includes(d)}" aria-label="${DN[i]}">${DS[i]}</button>`).join('');
+ $('#eWm').hidden=true;
+}
+const pickedDays=()=>[...$('#eW').querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.day);
+$('#eW').addEventListener('click',e=>{const b=e.target.closest('.dchip');if(b){b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));$('#eWm').hidden=true}});
+$('#eQ').addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(!q)return;drawDays({all:D,wk:WEEKDAYS,we:WEEKENDS}[q.dataset.q])});
 $('#eA').onclick=()=>{$('#eS').insertAdjacentHTML('beforeend',srow({}));$('#eS').lastElementChild.querySelector('input').focus()};
 $('#eS').addEventListener('click',e=>{if(e.target.classList.contains('x'))e.target.parentElement.remove()});
 $('#eC').onclick=()=>$('#de').close();
@@ -208,12 +249,13 @@ $('#eU').onclick=()=>{const ch=S().chores,i=ch.findIndex(c=>c.id===edit);if(i<1)
 const top=sh=>sh.chores.reduce((m,x)=>Math.max(m,x.order),-1)+1;
 $('#fe').addEventListener('submit',e=>{
  e.preventDefault();const name=$('#eN').value.trim();if(!name)return;
+ const days=pickedDays();if(!days.length){$('#eWm').hidden=false;$('#eW').querySelector('button').focus();return}
  const steps=[...$('#eS').children].map(r=>({id:r.dataset.sid||uid(),t:r.querySelector('input').value.trim()})).filter(s=>s.t);
  let c=edit&&byId(edit);
  if(!c){c=mk({name},top(S()));S().chores.push(c);
-  if($('#eB').checked)state.sheets.forEach((o,i)=>{if(i!==state.active)o.chores.push({...mk({name},top(o)),steps:steps.map(s=>({id:uid(),t:s.t}))})})}
- c.name=name;c.steps=steps;
- const keep=new Set(steps.length?steps.map(s=>s.id):['*']);for(const d of D)c.done[d]=done(c,d).filter(x=>keep.has(x));
+  if($('#eB').checked)state.sheets.forEach((o,i)=>{if(i!==state.active)o.chores.push({...mk({name,days},top(o)),steps:steps.map(s=>({id:uid(),t:s.t}))})})}
+ c.name=name;c.steps=steps;c.days=days;
+ const keep=new Set(steps.length?steps.map(s=>s.id):['*']);for(const d of D)c.done[d]=on(c,d)?done(c,d).filter(x=>keep.has(x)):[];
  save();$('#de').close();render();
 });
 
@@ -267,11 +309,12 @@ $('#dk').addEventListener('click',e=>{
 
 /* clicks */
 document.addEventListener('click',e=>{
- const t=e.target.closest('.tick:not(.preview .tick),.name,.tab,[data-new],[data-copy],#seed,#bnK,#bnY');if(!t)return;
+ const t=e.target.closest('.tick:not(.preview .tick),.tcard,.name,.tab,[data-new],[data-copy],[data-view],#seed,#bnK,#bnY');if(!t)return;
+ if(t.dataset.view){state.view=t.dataset.view;save();render();return}
  if(t.id==='addp'){state.sheets.push(newSheet());state.active=state.sheets.length-1;save();render();
   $('#tabs').scrollLeft=$('#tabs').scrollWidth;$('#nm').focus();return}
  if(t.id==='seed'){S().chores=SEED.map(mk);save();render();return}
- if(t.dataset.copy){const o=state.sheets[+t.dataset.copy];if(o){S().chores=o.chores.map(c=>({...mk({name:c.name},c.order),steps:c.steps.map(s=>({id:uid(),t:s.t}))}));save();render()}return}
+ if(t.dataset.copy){const o=state.sheets[+t.dataset.copy];if(o){S().chores=o.chores.map(c=>({...mk({name:c.name,days:c.days},c.order),steps:c.steps.map(s=>({id:uid(),t:s.t}))}));save();render()}return}
  if(t.id==='bnK'){state.dismissed=WK;save();render();return}
  if(t.id==='bnY'){clearWeek(state.sheets.map((s,i)=>stale(s)?i:-1).filter(i=>i>=0));return}
  if(t.dataset.t){if(+t.dataset.t===state.active){if(e.target.id!=='nm')$('#nm').focus();return}state.active=+t.dataset.t;save();render();return}

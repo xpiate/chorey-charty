@@ -77,16 +77,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn{min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--card);font-weight:800}
 .btn.pri{background:var(--ink);color:var(--card)}
 .btn.warn{border-color:var(--warn);color:var(--warn)}
-.btn:focus-visible,.cog:focus-visible,.grip:focus-visible,.tick:focus-visible,.name:focus-visible,.tab:focus-visible,input:focus-visible,.x:focus-visible,.sw:focus-visible,.addrow button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn:focus-visible,.cog:focus-visible,.seg button:focus-visible,.tcard:focus-visible,.dchip:focus-visible,.qchip:focus-visible,.tadd:focus-visible,.grip:focus-visible,.tick:focus-visible,.name:focus-visible,.tab:focus-visible,input:focus-visible,.x:focus-visible,.sw:focus-visible,.addrow button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--card);border:2.5px solid var(--ink);border-radius:16px;padding:10px 12px 10px 18px;margin-bottom:16px;font-weight:800}
 .card{background:var(--card);border-radius:20px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 18px 40px -18px rgba(0,0,0,.4);padding:8px}
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:separate;border-spacing:0;min-width:540px}
+table{width:100%;border-collapse:separate;border-spacing:0;min-width:660px}
 th,td{padding:8px 6px;border-bottom:2px dashed var(--line);text-align:center;vertical-align:middle}
 tbody tr:last-child>*{border-bottom:0}
 thead th{font-weight:800;font-size:18px;padding-top:14px}
 thead th small{display:block;font-size:13px;color:var(--mute)}
-th.chore{text-align:start;width:38%;padding-inline-start:14px}
+th.chore{text-align:start;width:28%;padding-inline-start:14px}
 .tod{background:color-mix(in srgb,var(--bg) 22%,var(--card))}
 thead .tod{border-radius:14px 14px 0 0}
 .cr{display:flex;align-items:center;gap:2px}
@@ -109,6 +109,33 @@ tr.drag>th{border-radius:14px 0 0 14px}tr.drag>td:last-child{border-radius:0 14p
 .ring circle{fill:none;stroke-width:4}.ring .trk{stroke:var(--line)}.ring .bar{stroke:var(--accent);stroke-linecap:round}
 .tick b{font-size:13px;font-weight:800;position:relative}.tick b.z{color:var(--mute)}
 @keyframes pop{0%{transform:scale(.4) rotate(-30deg)}70%{transform:scale(1.15) rotate(6deg)}100%{transform:none}}
+.off{display:inline-grid;place-items:center;width:56px;height:56px;color:var(--dash);font-weight:800;font-size:22px}
+.topr{display:flex;gap:10px;align-items:center;flex:none}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;min-height:48px;padding:0 18px;font-weight:800;font-size:16px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.tv{display:grid;gap:12px}
+.tvh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px}
+.tvh b{font-weight:900;font-size:clamp(22px,3vw,28px)}.tvh span{font-weight:800;font-size:17px}
+.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.tcard{display:flex;align-items:center;gap:18px;width:100%;text-align:start;background:var(--card);border:0;border-radius:20px;padding:14px 18px;min-height:100px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 14px 30px -18px rgba(0,0,0,.4);user-select:none;-webkit-user-select:none}
+.tcard .tbx{position:relative;flex:none;width:72px;height:72px;border-radius:18px;border:3px dashed var(--dash);display:grid;place-items:center}
+.tcard.on .tbx{border:0}
+.tcard:hover .tbx{border-style:solid;border-color:var(--ink)}.tcard.on:hover .tbx{border:0}
+.tcard .tbx svg.st{width:70px;height:70px;fill:var(--accent);filter:drop-shadow(0 3px 0 var(--shade))}
+.tcard .tbx .ring{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px)}
+.tcard .tbx b{font-size:16px;font-weight:800;position:relative}.tcard .tbx b.z{color:var(--mute)}
+.tcard .tnm b{display:block;font-size:22px;font-weight:800;line-height:1.2}
+.tcard .tnm small{font-size:15px;font-weight:700;color:var(--mute)}
+.tcard.on{background:color-mix(in srgb,var(--accent) 9%,var(--card))}
+.tcard.pop svg.st{animation:pop .35s ease-out}
+.tnote{background:var(--card);border-radius:20px;padding:24px;text-align:center}.tnote b{font-size:20px;font-weight:800}.tnote p{margin:6px 0 14px;color:var(--mute);font-weight:700}
+.tadd{min-height:56px;border:2.5px dashed color-mix(in srgb,var(--ink) 30%,var(--bg));border-radius:18px;background:none;font-weight:800;color:color-mix(in srgb,var(--ink) 70%,var(--bg))}
+.dchips{display:flex;flex-wrap:wrap;gap:6px}.dchips.q{margin-top:8px}
+.dchip,.qchip{min-height:44px;min-width:52px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--soft);font-weight:800}
+.qchip{min-height:36px;font-size:14px;color:var(--mute)}
+.dchip[aria-pressed=true]{background:var(--btnc,var(--ink));border-color:var(--btnc,var(--ink));color:#fff}
+.hint.err{color:var(--warn);font-weight:800}
 .addrow td{padding:10px 8px;text-align:start}
 .addrow button{width:100%;min-height:48px;border:2.5px dashed var(--dash);border-radius:14px;background:none;font-weight:800;color:var(--mute)}
 .addrow button:hover{border-color:var(--ink);color:var(--ink)}
@@ -144,8 +171,8 @@ input[type=text]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:
 .toast button{background:none;border:2px solid var(--card);color:var(--card);border-radius:10px;min-height:40px;padding:4px 12px;font-weight:800}
 [hidden]{display:none!important}
 .fw{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
-@media (prefers-reduced-motion:reduce){.party,.tick.pop svg.st,.mascot.hop{animation:none}.meter i,.page,.tab{transition:none}}
-@media(max-width:600px){.tools .btn{flex:1}th.chore{width:auto}.name span{font-size:15px}.tick{width:44px;height:44px}.tick svg.st{width:40px;height:40px}th,td{padding:6px 3px}.tab small{display:none}.tab{width:118px;font-size:16px;padding:8px 10px 10px}.tabs{padding:6px 10px 0}}
+@media (prefers-reduced-motion:reduce){.party,.tick.pop svg.st,.tcard.pop svg.st,.mascot.hop{animation:none}.meter i,.page,.tab{transition:none}}
+@media(max-width:600px){.top{flex-wrap:wrap}.topr{width:100%;justify-content:space-between}.off{width:44px;height:44px}table{min-width:560px}.tools .btn{flex:1}th.chore{width:auto}.name span{font-size:15px}.tick{width:44px;height:44px}.tick svg.st{width:40px;height:40px}th,td{padding:6px 3px}.tab small{display:none}.tab{width:118px;font-size:16px;padding:8px 10px 10px}.tabs{padding:6px 10px 0}}
 </style>
 </head>
 <body>
@@ -169,13 +196,15 @@ input[type=text]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:
  <div id="ban"></div>
  <div class="top">
   <div class="prog"><p class="wk" id="wk">This Week</p><p><span id="pl">Stickers This Week</span><span id="pt">0 of 0</span></p><div class="meter"><i id="pb"></i></div></div>
-  <button class="cog" id="cz" aria-label="Colors &amp; Stickers" title="Colors &amp; Stickers"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.3 1.8h3.4l.55 2.7a7.8 7.8 0 0 1 1.95 1.13l2.6-.88 1.7 2.94-2.07 1.82a7.9 7.9 0 0 1 0 2.26l2.07 1.82-1.7 2.94-2.6-.88a7.8 7.8 0 0 1-1.95 1.13l-.55 2.7h-3.4l-.55-2.7a7.8 7.8 0 0 1-1.95-1.13l-2.6.88-1.7-2.94 2.07-1.82a7.9 7.9 0 0 1 0-2.26L3.5 7.69l1.7-2.94 2.6.88A7.8 7.8 0 0 1 9.75 4.5zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
+  <div class="topr"><div class="seg" role="group" aria-label="View"><button data-view="week" aria-pressed="true">Week</button><button data-view="today" aria-pressed="false">Today</button></div>
+  <button class="cog" id="cz" aria-label="Colors &amp; Stickers" title="Colors &amp; Stickers"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.3 1.8h3.4l.55 2.7a7.8 7.8 0 0 1 1.95 1.13l2.6-.88 1.7 2.94-2.07 1.82a7.9 7.9 0 0 1 0 2.26l2.07 1.82-1.7 2.94-2.6-.88a7.8 7.8 0 0 1-1.95 1.13l-.55 2.7h-3.4l-.55-2.7a7.8 7.8 0 0 1-1.95-1.13l-2.6.88-1.7-2.94 2.07-1.82a7.9 7.9 0 0 1 0-2.26L3.5 7.69l1.7-2.94 2.6.88A7.8 7.8 0 0 1 9.75 4.5zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button></div>
  </div>
- <div class="card"><div class="scroll"><table>
+ <div class="card" id="wv"><div class="scroll"><table>
   <thead><tr id="hr"></tr></thead><tbody id="tb"></tbody>
  </table></div></div>
+ <div class="tv" id="tv" hidden></div>
  <div class="notes">
-  <p>Tap a day to tick it off. Chores with a checklist open their steps and earn a sticker when every step is done. Tap a chore’s name to edit it.</p>
+  <p id="hint">Tap a day to tick it off. A dash means a day off for that chore. Chores with a checklist open their steps and earn a sticker when every step is done. Tap a chore’s name to edit it.</p>
   <div class="tools"><button class="btn danger" id="rm">Remove This Chart</button><button class="btn dupe" id="dup">Duplicate Chart</button><button class="btn chart" id="clr">Clear Week</button></div>
  </div>
  </section>
@@ -188,6 +217,9 @@ input[type=text]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:
 
 <dialog id="de"><form id="fe"><div class="dh"><h2 id="deT">Edit Chore</h2></div><div class="db">
  <label class="f" for="eN">Chore</label><input type="text" id="eN" required maxlength="80" autocomplete="off">
+ <span class="lbl">Which Days?</span><div class="dchips" id="eW" role="group" aria-label="Which days"></div>
+ <div class="dchips q" id="eQ"><button type="button" class="qchip" data-q="all">Every Day</button><button type="button" class="qchip" data-q="wk">Weekdays</button><button type="button" class="qchip" data-q="we">Weekends</button></div>
+ <p class="hint err" id="eWm" role="alert" hidden>Pick at least one day.</p>
  <label class="f">Checklist Steps (Optional)</label><p class="hint">Add steps when one chore means several things, like “Tidy bedroom” → 5 jobs.</p>
  <div id="eS"></div><button type="button" class="btn" id="eA">+ Add Step</button>
  <label class="also" id="eBl"><input type="checkbox" id="eB"><span id="eBt">Also add to everyone else’s chart</span></label>
@@ -208,6 +240,6 @@ input[type=text]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:
 
 <div class="toast" id="to" role="status"><span id="toT"></span><button id="toU">Undo</button></div>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
