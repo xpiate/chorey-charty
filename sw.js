@@ -1,8 +1,8 @@
 // Offline support: files are fetched fresh when online (so updates show up),
 // and served from the cache when offline.
 // When you change any file: bump CACHE here, and the ?v= number on app.js in index.html and below.
-const CACHE = 'chores-v12';
-const FILES = ['./', 'index.html', 'app.js?v=12', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png', 'icons/mascot.svg', 'icons/favicon-32.png', 'icons/favicon.svg'];
+const CACHE = 'chores-v13';
+const FILES = ['./', 'index.html', 'app.js?v=13', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png', 'icons/mascot.svg', 'icons/favicon-32.png', 'icons/favicon.svg'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' skips the browser's own HTTP cache, so a new version never stores old copies.

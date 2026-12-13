@@ -162,7 +162,10 @@ function drawSteps(){
 }
 let popNext=null;
 const dayDone=(sh,d)=>due(sh,d).length>0&&due(sh,d).every(c=>full(c,d));
-const weekDone=sh=>total(sh)>0&&D.every(d=>!due(sh,d).length||dayDone(sh,d));
+// a week can start mid-week: it counts from the first day with any ticks, so leaving the days before that
+// empty (say, starting on a Thursday) still earns the finale once every day from then on is done
+const startDay=sh=>D.findIndex(d=>sh.chores.some(c=>on(c,d)&&done(c,d).length));
+const weekDone=sh=>{const s=startDay(sh);if(s<0)return false;const rest=D.slice(s);return rest.some(d=>due(sh,d).length)&&rest.every(d=>!due(sh,d).length||dayDone(sh,d))};
 function changed(c,d,fn){
  const was=full(c,d),wasDay=dayDone(S(),d),wasWeek=weekDone(S());fn();if(!was&&full(c,d)){cheer();popNext={c:c.id,d}}save();render();popNext=null;
  if(!wasWeek&&weekDone(S()))finale();
@@ -176,7 +179,7 @@ function finale(){
 }
 function party(sh){
  const who=sh.name.trim(),el=document.createElement('div');el.className='party';el.setAttribute('role','status');
- el.innerHTML=`<svg aria-hidden="true" style="fill:${PAL[sh.col][1]}"><use href="#sh-${sh.shape}"/></svg><b>Whole Week Done!</b><span>${who?esc(who)+' filled every day with '+esc(shapeName(sh).toLowerCase())+'.':'Every chore, every day.'}</span>`;
+ el.innerHTML=`<svg aria-hidden="true" style="fill:${PAL[sh.col][1]}"><use href="#sh-${sh.shape}"/></svg><b>Whole Week Done!</b><span>${(s=>who?`${esc(who)} filled every day${s>0?' from '+DN[s]+' on':''} with ${esc(shapeName(sh).toLowerCase())}.`:s>0?`Every chore, every day from ${DN[s]} on.`:'Every chore, every day.')(startDay(sh))}</span>`;
  document.body.append(el);cheer();setTimeout(cheer,700);setTimeout(cheer,1400);
  setTimeout(()=>el.classList.add('out'),4200);setTimeout(()=>el.remove(),4800);
 }
