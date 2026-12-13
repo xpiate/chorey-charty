@@ -28,7 +28,7 @@ const on=(c,d)=>c.days.includes(d);                              // is this chor
 const due=(sh,d)=>sh.chores.filter(c=>on(c,d));
 const count=sh=>sh.chores.reduce((s,c)=>s+c.days.filter(d=>full(c,d)).length,0);
 const total=sh=>sh.chores.reduce((s,c)=>s+c.days.length,0);
-const ticked=sh=>sh.chores.some(c=>D.some(d=>done(c,d).length));
+const ticked=sh=>sh.chores.some(c=>D.some(d=>done(c,d).length))||D.some(d=>sh.jars&&sh.jars[d]>0);
 
 /* weeks: each chart remembers the Monday of the week it shows (local dates, "2026-12-7") */
 const now=new Date(),wd=now.getDay(),today=(wd+6)%7;     // 0 = Monday … 6 = Sunday
@@ -57,6 +57,7 @@ function normState(s){
   col:inRange(sh.col,PAL.length,i%PAL.length),bg:inRange(sh.bg,BGS.length,i%BGS.length),
   shape:SHP.some(x=>x[0]===sh.shape)?sh.shape:'star',
   weekOf:validK(sh.weekOf)?sh.weekOf:validK(s.week)?s.week:WK,
+  jars:Object.fromEntries(D.map(d=>[d,inRange(sh.jars&&sh.jars[d],4,0)])),
   chores:Array.isArray(sh.chores)?sh.chores.filter(Boolean).map(normC):[]}));
  return{v:2,active:inRange(s.active,sheets.length,0),dismissed:String(s.dismissed||''),view:s.view==='today'?'today':'week',days7:!!s.days7,sheets};
 }
@@ -71,6 +72,26 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)}
 window.addEventListener('pagehide',()=>save(true));
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 const S=()=>state.sheets[state.active];
+/* good attitude jars: one per day, 3 taps of glitter fill it and earn that day's behavior bonus */
+const JAR=3;
+const jarN=(sh,d)=>(sh.jars&&sh.jars[d])||0;
+const bonuses=sh=>D.filter(d=>jarN(sh,d)>=JAR).length;
+let jarPop=null;
+const GL=[[12,44,'#fff'],[19,41,'a'],[27,44,'#c58cff'],[15,37,'#ff8fc7'],[24,36,'#fff'],[30,39,'a'],[10,33,'#c58cff'],[20,30,'#fff'],[28,31,'#ff8fc7'],[14,26,'a'],[24,24,'#fff'],[18,20,'#c58cff'],[29,22,'#fff']];
+function jarSvg(n){
+ const h=[0,11,21,31][Math.min(n,JAR)],top=46.5-h;
+ return `<svg viewBox="0 0 40 50" aria-hidden="true">
+<rect x="11" y="2" width="18" height="7" rx="2.5" class="lid"/>
+<path class="glass" d="M10 9h20v3c4 2 5 5 5 9v20a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7V21c0-4 1-7 5-9z"/>
+${h?`<rect class="gl" x="6.5" y="${top}" width="27" height="${h}" rx="6"/>`+GL.filter(g=>g[1]>top+2).map(g=>`<circle cx="${g[0]}" cy="${g[1]}" r="1.3" fill="${g[2]==='a'?'var(--accent)':g[2]}"/>`).join(''):''}
+<path class="hi" d="M10 22v12"/>
+<path class="rim" d="M10 9h20v3c4 2 5 5 5 9v20a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7V21c0-4 1-7 5-9z"/>
+${n>=JAR?'<path class="shine" d="M35 1l1.3 3.2 3.2 1.3-3.2 1.3L35 10l-1.3-3.2-3.2-1.3 3.2-1.3z"/><path class="shine s2" d="M4 11l.9 2.1 2.1.9-2.1.9L4 17l-.9-2.1L1 14l2.1-.9z"/>':''}</svg>`;
+}
+function jarBtn(sh,d,i,cls){
+ const n=jarN(sh,d),lab=`Good attitude jar, ${DN[i]}: ${n>=JAR?'full — behavior bonus earned':n+' of '+JAR+' glitter. Tap to add glitter'}`;
+ return `<button class="jar${cls||''}${n>=JAR?' full':''}${jarPop===d?' pop':''}" data-jar="${d}" aria-label="${lab}">${jarSvg(n)}</button>`;
+}
 const label=(sh,i)=>sh.name.trim()||`Chart ${i+1}`;
 const byId=id=>S().chores.find(c=>c.id===id);
 const shapeName=sh=>SHP.find(x=>x[0]===sh.shape)[1];
@@ -114,6 +135,7 @@ function render(){
  $('#hr').innerHTML='<th class="chore" scope="col">Chore</th>'+D.map((d,i)=>`<th scope="col" class="${i===tcol?'tod':''}">${DS[i]} ${addD(m0,i).getDate()}<small>${due(sh,d).length?due(sh,d).filter(c=>full(c,d)).length+'/'+due(sh,d).length:'–'}</small></th>`).join('');
  const src=state.sheets.map((s,i)=>[s,i]).filter(([s,i])=>i!==state.active&&s.chores.length);
  $('#tb').innerHTML=ch.length?ch.map(c=>`<tr data-r="${esc(c.id)}"><th class="chore" scope="row"><div class="cr"><button class="grip" data-g="${esc(c.id)}" aria-label="Move ${esc(c.name)} (drag, or use the up and down arrow keys)" title="Drag to reorder"><svg viewBox="0 0 12 22" aria-hidden="true"><circle cx="3" cy="4" r="2"/><circle cx="9" cy="4" r="2"/><circle cx="3" cy="11" r="2"/><circle cx="9" cy="11" r="2"/><circle cx="3" cy="18" r="2"/><circle cx="9" cy="18" r="2"/></svg></button><button class="name" data-e="${esc(c.id)}"><span>${esc(c.name)}</span>${c.steps.length?`<small>☰ ${c.steps.length}-step checklist</small>`:''}</button></div></th>${D.map((d,i)=>cell(sh,c,d,i)).join('')}</tr>`).join('')
+  +`<tr class="jarrow"><th class="chore" scope="row"><div class="jarlbl"><b>Good Attitude</b><small>${bonuses(sh)?`${bonuses(sh)} behavior bonus${bonuses(sh)>1?'es':''} this week`:`${JAR} glitter taps fill a jar`}</small></div></th>${D.map((d,i)=>`<td class="${i===tcol?'tod':''}">${jarBtn(sh,d,i)}</td>`).join('')}</tr>`
   +'<tr class="addrow"><td colspan="8"><button data-new>+ Add A Chore</button></td></tr>'
   :`<tr><td colspan="8" class="empty"><p>No chores on this chart yet.</p><div class="tools" style="justify-content:center">${src.map(([s,i])=>`<button class="btn pri" data-copy="${i}">Copy ${esc(label(s,i))}’s Chores</button>`).join('')}<button class="btn${src.length?'':' pri'}" id="seed">Add 3 Starter Chores</button><button class="btn" data-new>+ Add Your Own</button></div></td></tr>`;
  const tot=total(sh),n=count(sh);
@@ -141,6 +163,7 @@ function renderToday(sh){
  const d=D[today],list=due(sh,d).sort((a,b)=>a.order-b.order),n=list.filter(c=>full(c,d)).length;
  $('#tv').innerHTML=`<div class="tvh"><b>${dayLabel(now)}</b><span>${list.length?`${n} of ${list.length} done`:''}</span></div>`
   +(list.length?`<div class="tlist">${list.map(c=>tcard(sh,c,d)).join('')}</div>`:`<div class="tnote"><b>Nothing on this chart today.</b><p>Enjoy the day!</p></div>`)
+  +(j=>`<div class="jcard${j>=JAR?' on':''}">${jarBtn(sh,d,today,' big')}<span class="tnm"><b>Good Attitude Jar</b><small>${j>=JAR?'Behavior bonus earned!':`Tap the jar to add glitter — ${j} of ${JAR}`}</small></span></div>`)(jarN(sh,d))
   +'<button class="tadd" data-new>+ Add A Chore</button>';
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme(S()));
@@ -312,7 +335,8 @@ $('#dk').addEventListener('click',e=>{
 
 /* clicks */
 document.addEventListener('click',e=>{
- const t=e.target.closest('.tick:not(.preview .tick),.tcard,.name,.tab,[data-new],[data-copy],[data-view],#seed,#bnK,#bnY');if(!t)return;
+ const t=e.target.closest('.tick:not(.preview .tick),.tcard,[data-jar],.name,.tab,[data-new],[data-copy],[data-view],#seed,#bnK,#bnY');if(!t)return;
+ if(t.dataset.jar){addGlitter(t.dataset.jar,t);return}
  if(t.dataset.view){state.view=t.dataset.view;save();render();return}
  if(t.id==='addp'){state.sheets.push(newSheet());state.active=state.sheets.length-1;save();render();
   $('#tabs').scrollLeft=$('#tabs').scrollWidth;$('#nm').focus();return}
@@ -328,16 +352,52 @@ document.addEventListener('click',e=>{
  changed(c,d,()=>{c.done[d]=done(c,d).includes('*')?[]:['*']});
 });
 
+/* good attitude jar: add glitter; the third tap fills it and earns the day's behavior bonus */
+function addGlitter(d,btn){
+ const sh=S(),n=jarN(sh,d),i=D.indexOf(d),who=sh.name.trim();
+ if(n>=JAR){btn.classList.remove('wig');void btn.offsetWidth;btn.classList.add('wig');if(!calm())glitter(btn,false);return}
+ if(!sh.jars)sh.jars={};sh.jars[d]=n+1;jarPop=d;save();render();jarPop=null;
+ const el=$(state.view==='today'?`#tv [data-jar="${d}"]`:`#tb [data-jar="${d}"]`)||btn;
+ const undo=()=>{sh.jars[d]=n;save();render()};
+ if(n+1>=JAR){cheer();setTimeout(cheer,600);toast(`Behavior bonus for ${DN[i]}`,undo);bonusCard(sh,i);if(!calm()){glitter(el,true);setTimeout(()=>glitter($('.party.bonus .jar')||el,true),350)}}
+ else{toast(`Glitter in ${DN[i]}’s jar — ${n+1} of ${JAR}`,undo);if(!calm())glitter(el,false)}
+}
+function bonusCard(sh,i){
+ document.querySelectorAll('.party.bonus').forEach(x=>x.remove());
+ const who=sh.name.trim(),el=document.createElement('div');el.className='party bonus';el.setAttribute('role','status');
+ el.innerHTML=`<span class="jar full">${jarSvg(JAR)}</span><b>Behavior Bonus!</b><span>Great attitude on ${DN[i]}${who?', '+esc(who):''}.</span>`;
+ document.body.append(el);setTimeout(()=>el.classList.add('out'),2800);setTimeout(()=>el.remove(),3400);
+}
+/* glitter burst from a jar: a little puff per tap, a big sparkly fountain when it fills */
+function glitter(el,big){
+ const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.35;
+ const cv=document.createElement('canvas');cv.className='fw';cv.setAttribute('aria-hidden','true');document.body.append(cv);
+ const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
+ const g=cv.getContext('2d');g.scale(dpr,dpr);
+ const cols=['#e0457b','#9b51e0','#2f7de1','#12a4a4','#f28c1b','#ffd23f',PAL[S().col][1],'#fff'];
+ const N=big?200:30,parts=[];
+ for(let k=0;k<N;k++){const a=-Math.PI/2+(Math.random()-.5)*(big?3.2:1.6),s=(big?3.5:1.8)+Math.random()*(big?8:2.8);
+  parts.push({x:cx+(Math.random()-.5)*14,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,decay:(big?.006:.02)+Math.random()*.006,sz:(big?3:2)+Math.random()*3,c:cols[k%cols.length],ph:Math.random()*6,star:Math.random()<.45})}
+ let last=performance.now();
+ function frame(now){const k=Math.min(3,(now-last)/16.7);last=now;g.clearRect(0,0,W,H);let alive=false;
+  for(const p of parts){p.vy+=.07*k;p.vx*=.985;p.vy*=.985;p.x+=p.vx*k;p.y+=p.vy*k;p.life-=p.decay*k;if(p.life<=0)continue;alive=true;
+   g.globalAlpha=Math.max(0,p.life)*(.55+.45*Math.sin(now/90+p.ph));g.fillStyle=p.c;
+   if(p.star){const s=p.sz*1.6;g.beginPath();g.moveTo(p.x,p.y-s);g.lineTo(p.x+s*.3,p.y-s*.3);g.lineTo(p.x+s,p.y);g.lineTo(p.x+s*.3,p.y+s*.3);g.lineTo(p.x,p.y+s);g.lineTo(p.x-s*.3,p.y+s*.3);g.lineTo(p.x-s,p.y);g.lineTo(p.x-s*.3,p.y-s*.3);g.closePath();g.fill()}
+   else{g.beginPath();g.arc(p.x,p.y,p.sz*.6,0,7);g.fill()}}
+  g.globalAlpha=1;if(alive)requestAnimationFrame(frame);else cv.remove()}
+ requestAnimationFrame(frame);
+}
+
 /* clear week, remove chart, undo */
 let tt=0,undoFn=null;
 /* clear week: stickers come off and the chart moves to its next week */
 function clearWeek(idx){
- const before=idx.map(i=>{const sh=state.sheets[i];return[sh,sh.weekOf,sh.chores.map(c=>[c,clone(c.done)])]});
- idx.forEach(i=>{const sh=state.sheets[i];sh.weekOf=nextWeek(sh);sh.chores.forEach(c=>c.done={})});
+ const before=idx.map(i=>{const sh=state.sheets[i];return[sh,sh.weekOf,sh.chores.map(c=>[c,clone(c.done)]),clone(sh.jars||{})]});
+ idx.forEach(i=>{const sh=state.sheets[i];sh.weekOf=nextWeek(sh);sh.chores.forEach(c=>c.done={});sh.jars={}});
  save();$('#dc').close();render();
  const one=idx.length===1?state.sheets[idx[0]]:null;
  toast(one?`Cleared — now the week of ${weekLabel(one.weekOf)}`:'Everyone’s chart cleared for their next week',
-  ()=>{before.forEach(([sh,wk,l])=>{sh.weekOf=wk;l.forEach(([c,dn])=>{c.done=dn})});save();render()});
+  ()=>{before.forEach(([sh,wk,l,jr])=>{sh.weekOf=wk;sh.jars=jr;l.forEach(([c,dn])=>{c.done=dn})});save();render()});
 }
 $('#clr').onclick=()=>{
  $('#dcP').textContent=`Stickers come off and this chart moves to the week of ${weekLabel(nextWeek(S()))}. Chores and checklists stay. You can undo right after.`;
