@@ -6,10 +6,15 @@ const SEED=[
  {name:'Tidy bedroom',steps:['Dirty clothes in the hamper','Toys and books put away','Nothing left on the floor','Desk cleared and wiped','Bedroom trash emptied']},
  {name:'Feed the pet'}
 ];
-/* backgrounds: [name, colour, complementary button colour] · sticker colours: [name, colour, shadow] · sticker shapes: [id, name] */
-const BGS=[['Sunflower','#ffd23f','#5b3cc4'],['Sky','#8fd3ff','#b8501a'],['Mint','#9fe6c4','#b0306a'],['Bubblegum','#ffb6d3','#1d7a55'],['Lavender','#cdbcff','#7f5c00'],['Peach','#ffc49c','#2a5db0'],['Aqua','#7fe3df','#a8327a'],['Cloud','#e9e6df','#3e4a66']];
-const PAL=[['Tomato','#ef4f37','#a8301f'],['Blue','#2f7de1','#1a4f97'],['Purple','#9b51e0','#6a2fa6'],['Pink','#e0457b','#9c2350'],['Orange','#f28c1b','#a85a06'],['Teal','#12a4a4','#0a6d6d'],['Gold','#e8b10c','#9a7300'],['Green','#3aa655','#246b36']];
-const SHP=[['star','Stars'],['heart','Hearts'],['flower','Flowers'],['paw','Paw prints'],['moon','Moons'],['bolt','Lightning'],['crown','Crowns'],['smile','Smiley faces'],['sun','Suns'],['rocket','Rockets']];
+/* backgrounds: [name, colour, complementary button colour, dark?] · sticker colours: [name, colour, shadow] · sticker shapes: [id, name]
+   Both palettes: pastel red→violet + silver, then dark red→violet + gold (16 each, two rows of 8 in the picker). */
+const BGS=[['Pastel red','#ffb3ad','#1d7a55'],['Pastel orange','#ffc99a','#2a5db0'],['Pastel yellow','#ffe27a','#5b3cc4'],['Pastel green','#b5e8a6','#b0306a'],['Pastel blue','#a9d6ff','#b8501a'],['Pastel indigo','#b9bff5','#7f5c00'],['Pastel violet','#dcc0f7','#3d7a1d'],['Silver','#cfd4dc','#2b3f6b'],
+ ['Dark red','#a3262b','#7fe3c4',1],['Dark orange','#b8551a','#8fc8ff',1],['Dark yellow','#9c7a00','#cdb6ff',1],['Dark green','#22693a','#ff9fc8',1],['Dark blue','#1f5aa6','#ffb27a',1],['Dark indigo','#33368f','#ffd96a',1],['Dark violet','#6b2c91','#c4ec8a',1],['Gold','#e0b43a','#3b3a9e']];
+const PAL=[['Pastel red','#ff9a94','#c4544e'],['Pastel orange','#ffbe85','#c97a32'],['Pastel yellow','#ffe066','#c9a21a'],['Pastel green','#9edc8c','#4f9a3c'],['Pastel blue','#94c8ff','#4a83c4'],['Pastel indigo','#a8adf0','#5a5fb8'],['Pastel violet','#d2adf5','#8a5cb8'],['Silver','#b8bec8','#6f7580'],
+ ['Dark red','#c62828','#7a1515'],['Dark orange','#e06a10','#8f3f05'],['Dark yellow','#e8b10c','#9a7300'],['Dark green','#2e8b45','#1a5229'],['Dark blue','#1f63c4','#123c7a'],['Dark indigo','#3f3fb0','#25256e'],['Dark violet','#8a3fc4','#55237d'],['Gold','#d4a017','#8a6608']];
+// charts saved with the old 8-colour palettes move to the closest new colour
+const OLD_BG=[2,4,3,0,6,1,4,7],OLD_COL=[8,12,14,8,9,11,15,11];
+const SHP=[['star','Stars'],['heart','Hearts'],['flower','Flowers'],['paw','Paw prints'],['moon','Moons'],['bolt','Lightning'],['crown','Crowns'],['smile','Smiley faces'],['sun','Suns'],['rocket','Rockets'],['frog','Frogs'],['unicorn','Unicorns'],['butterfly','Butterflies'],['racecar','Race cars'],['tree','Trees'],['strawberry','Strawberries']];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
@@ -48,18 +53,18 @@ const dayLabel=d=>fmt(d,{weekday:'long',month:'long',day:'numeric'});
 /* state, saved on this device */
 const KEY='chorechart.v2';
 let state=null,canSave=true;
-const unused=(k,n)=>{const used=state?state.sheets.map(s=>s[k]):[];for(let i=0;i<n;i++)if(!used.includes(i))return i;return used.length%n};
-const newSheet=()=>({id:uid(),name:'',col:unused('col',PAL.length),bg:unused('bg',BGS.length),shape:'star',weekOf:WK,chores:[]});
-const fresh=()=>({v:2,active:0,sheets:[{id:uid(),name:'',col:0,bg:0,shape:'star',weekOf:WK,chores:SEED.map(mk)},{id:uid(),name:'',col:1,bg:1,shape:'heart',weekOf:WK,chores:SEED.map(mk)}]});
+const unused=(k,n)=>{const used=state?state.sheets.map(s=>k==='col8'?s.col-8:s[k]):[];for(let i=0;i<n;i++)if(!used.includes(i))return i;return used.length%n};
+const newSheet=()=>({id:uid(),name:'',col:8+unused('col8',8),bg:unused('bg',8),shape:'star',weekOf:WK,chores:[]});
+const fresh=()=>({v:2,active:0,pal2:true,sheets:[{id:uid(),name:'',col:8,bg:2,shape:'star',weekOf:WK,chores:SEED.map(mk)},{id:uid(),name:'',col:14,bg:4,shape:'heart',weekOf:WK,chores:SEED.map(mk)}]});
 function normState(s){
  if(!s||!Array.isArray(s.sheets)||!s.sheets.length)return null;
  const sheets=s.sheets.slice(0,40).map((sh,i)=>({id:String(sh.id||uid()),name:String(sh.name||''),
-  col:inRange(sh.col,PAL.length,i%PAL.length),bg:inRange(sh.bg,BGS.length,i%BGS.length),
+  col:inRange(s.pal2?sh.col:OLD_COL[sh.col],PAL.length,8),bg:inRange(s.pal2?sh.bg:OLD_BG[sh.bg],BGS.length,i%8),
   shape:SHP.some(x=>x[0]===sh.shape)?sh.shape:'star',
   weekOf:validK(sh.weekOf)?sh.weekOf:validK(s.week)?s.week:WK,
   jars:Object.fromEntries(D.map(d=>[d,inRange(sh.jars&&sh.jars[d],4,0)])),
   chores:Array.isArray(sh.chores)?sh.chores.filter(Boolean).map(normC):[]}));
- return{v:2,active:inRange(s.active,sheets.length,0),dismissed:String(s.dismissed||''),view:s.view==='today'?'today':'week',days7:!!s.days7,sheets};
+ return{v:2,active:inRange(s.active,sheets.length,0),dismissed:String(s.dismissed||''),pal2:true,view:s.view==='today'?'today':'week',days7:!!s.days7,sheets};
 }
 try{state=normState(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){canSave=false}
 if(!state)state=fresh();
@@ -108,7 +113,8 @@ function cell(sh,c,d,i){
 }
 function applyTheme(sh){
  const b=document.body.style;
- b.setProperty('--bgL',BGS[sh.bg][1]);b.setProperty('--btnc',BGS[sh.bg][2]);
+ const bg=BGS[sh.bg];b.setProperty('--bgL',bg[1]);b.setProperty('--btnc',bg[2]);
+ b.setProperty('--pg',bg[3]?'#fff8ec':'#1d1a16');b.setProperty('--btnt',bg[3]?'#1d1a16':'#fff');b.setProperty('--btnd',bg[3]?'#1d1a16':bg[2]);
  b.setProperty('--acc',PAL[sh.col][1]);b.setProperty('--shL',PAL[sh.col][2]);
  const dark=matchMedia('(prefers-color-scheme: dark)').matches;
  document.querySelector('meta[name=theme-color]').content=dark?'#141210':'#efe9dd';
@@ -117,7 +123,7 @@ function applyTheme(sh){
 const tallyDay=sh=>sh.weekOf===WK?today:stale(sh)?6:0;
 function renderTabs(){
  $('#tabs').innerHTML=state.sheets.map((sh,i)=>{
-  const st=`--tbL:${BGS[sh.bg][1]}`,td=tallyDay(sh),dd=due(sh,D[td]),n=dd.filter(c=>full(c,D[td])).length,tally=`<small aria-label="${n} of ${dd.length} chores done ${DN[td]}">${n}/${dd.length}</small>`,ic=`<svg aria-hidden="true" style="fill:${PAL[sh.col][1]}"><use href="#sh-${sh.shape}"/></svg>`;
+  const st=`--tbL:${BGS[sh.bg][1]};--tbI:${BGS[sh.bg][3]?'#fff8ec':'#1d1a16'}`,td=tallyDay(sh),dd=due(sh,D[td]),n=dd.filter(c=>full(c,D[td])).length,tally=`<small aria-label="${n} of ${dd.length} chores done ${DN[td]}">${n}/${dd.length}</small>`,ic=`<svg aria-hidden="true" style="fill:${PAL[sh.col][1]}"><use href="#sh-${sh.shape}"/></svg>`;
   return i===state.active
    ?`<div class="tab" role="tab" aria-selected="true" aria-controls="page" data-t="${i}" style="${st}">${ic}<input class="tabname" id="nm" type="text" value="${esc(sh.name)}" placeholder="Name" maxlength="30" autocomplete="off" enterkeyhint="done" aria-label="Name on this chart">${tally}</div>`
    :`<button class="tab" role="tab" aria-selected="false" aria-controls="page" data-t="${i}" style="${st}">${ic}<span>${esc(label(sh,i))}</span>${tally}</button>`;
@@ -374,16 +380,16 @@ function glitter(el,big){
  const cv=document.createElement('canvas');cv.className='fw';cv.setAttribute('aria-hidden','true');document.body.append(cv);
  const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
  const g=cv.getContext('2d');g.scale(dpr,dpr);
- const cols=['#e0457b','#9b51e0','#2f7de1','#12a4a4','#f28c1b','#ffd23f',PAL[S().col][1],'#fff'];
+ const bgc=BGS[S().bg][1],cols=[bgc,bgc,bgc,bgc,'#fff',PAL[S().col][1]];
  const N=big?200:30,parts=[];
  for(let k=0;k<N;k++){const a=-Math.PI/2+(Math.random()-.5)*(big?3.2:1.6),s=(big?3.5:1.8)+Math.random()*(big?8:2.8);
   parts.push({x:cx+(Math.random()-.5)*14,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,decay:(big?.006:.02)+Math.random()*.006,sz:(big?3:2)+Math.random()*3,c:cols[k%cols.length],ph:Math.random()*6,star:Math.random()<.45})}
  let last=performance.now();
  function frame(now){const k=Math.min(3,(now-last)/16.7);last=now;g.clearRect(0,0,W,H);let alive=false;
   for(const p of parts){p.vy+=.07*k;p.vx*=.985;p.vy*=.985;p.x+=p.vx*k;p.y+=p.vy*k;p.life-=p.decay*k;if(p.life<=0)continue;alive=true;
-   g.globalAlpha=Math.max(0,p.life)*(.55+.45*Math.sin(now/90+p.ph));g.fillStyle=p.c;
-   if(p.star){const s=p.sz*1.6;g.beginPath();g.moveTo(p.x,p.y-s);g.lineTo(p.x+s*.3,p.y-s*.3);g.lineTo(p.x+s,p.y);g.lineTo(p.x+s*.3,p.y+s*.3);g.lineTo(p.x,p.y+s);g.lineTo(p.x-s*.3,p.y+s*.3);g.lineTo(p.x-s,p.y);g.lineTo(p.x-s*.3,p.y-s*.3);g.closePath();g.fill()}
-   else{g.beginPath();g.arc(p.x,p.y,p.sz*.6,0,7);g.fill()}}
+   g.globalAlpha=Math.max(0,p.life)*(.6+.4*Math.sin(now/90+p.ph));g.fillStyle=p.c;g.strokeStyle='rgba(29,26,22,.45)';g.lineWidth=1;
+   if(p.star){const s=p.sz*1.6;g.beginPath();g.moveTo(p.x,p.y-s);g.lineTo(p.x+s*.3,p.y-s*.3);g.lineTo(p.x+s,p.y);g.lineTo(p.x+s*.3,p.y+s*.3);g.lineTo(p.x,p.y+s);g.lineTo(p.x-s*.3,p.y+s*.3);g.lineTo(p.x-s,p.y);g.lineTo(p.x-s*.3,p.y-s*.3);g.closePath();g.fill();g.stroke()}
+   else{g.beginPath();g.arc(p.x,p.y,p.sz*.6,0,7);g.fill();g.stroke()}}
   g.globalAlpha=1;if(alive)requestAnimationFrame(frame);else cv.remove()}
  requestAnimationFrame(frame);
 }
