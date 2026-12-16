@@ -36,13 +36,14 @@ const total=sh=>sh.chores.reduce((s,c)=>s+c.days.length,0);
 const ticked=sh=>sh.chores.some(c=>D.some(d=>done(c,d).length))||D.some(d=>sh.jars&&sh.jars[d]>0);
 
 /* weeks: each chart remembers the Monday of the week it shows (local dates, "2026-12-7") */
-const now=new Date(),wd=now.getDay(),today=(wd+6)%7;     // 0 = Monday … 6 = Sunday
+let now,today,mon,WK,dayKey='';                            // today = 0 Monday … 6 Sunday
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const k2d=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const d2k=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 const validK=k=>typeof k==='string'&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(k)&&!isNaN(k2d(k));
-const mon=addD(now,-today); // this week's Monday
-const WK=d2k(mon);
+// read the clock again; true when the date has changed since last time (the app was left open overnight)
+function setToday(){now=new Date();const k=d2k(now);if(k===dayKey)return false;dayKey=k;today=(now.getDay()+6)%7;mon=addD(now,-today);WK=d2k(mon);return true}
+setToday();
 const fmt=(d,o)=>d.toLocaleDateString(undefined,o);
 const weekLabel=k=>{const a=k2d(k),b=addD(a,6);return fmt(a,{month:'long',day:'numeric'})+' – '+fmt(b,b.getMonth()===a.getMonth()?{day:'numeric'}:{month:'long',day:'numeric'})};
 const stale=sh=>k2d(sh.weekOf)<mon;                       // the chart's week is over
@@ -450,6 +451,35 @@ $('#rf').addEventListener('change',async e=>{
 });
 
 render();
+// a new day while the app stayed open in the background: check each time it comes back on screen
+function newDay(){if(setToday()){render();cheer()}}   // Dusty hops to show it's a new day
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});
+window.addEventListener('pageshow',newDay);window.addEventListener('focus',newDay);
+/* swipe down from the top to refresh, like other apps: save, Dusty hops, then the app reloads
+   (the same as closing and reopening it: today's date, the saved charts and any app update) */
+const ptr=$('#ptr'),PULL=72;let pull=null;
+addEventListener('touchstart',e=>{
+ if(ptr.classList.contains('busy')||e.touches.length>1||scrollY>0||document.querySelector('dialog[open]')||e.target.closest('.grip,input,textarea'))return;
+ pull={x:e.touches[0].clientX,y:e.touches[0].clientY,d:0,on:false};
+},{passive:true});
+addEventListener('touchmove',e=>{
+ if(!pull)return;const t=e.touches[0],dx=t.clientX-pull.x,dy=t.clientY-pull.y;
+ if(!pull.on){                                  // only a downward swipe that starts at the very top
+  if(dy<-6||Math.abs(dx)>Math.max(10,dy)||scrollY>0){pull=null;return}
+  if(dy<10)return;pull.on=true;ptr.classList.add('pulling');
+ }
+ e.preventDefault();
+ pull.d=Math.min(PULL*1.5,(dy-10)*.55);
+ ptr.style.transform=`translate(-50%,${pull.d}px) rotate(${Math.min(0,pull.d-PULL)*.2}deg)`;
+ ptr.classList.toggle('ready',pull.d>=PULL);
+},{passive:false});
+function letGo(){
+ if(!pull)return;const go=pull.on&&pull.d>=PULL;pull=null;ptr.classList.remove('pulling','ready');
+ if(!go){ptr.style.transform='';return}
+ ptr.style.transform=`translate(-50%,${PULL}px)`;ptr.classList.add('busy');save(true);
+ setTimeout(()=>location.reload(),900);          // long enough to see Dusty hop
+}
+addEventListener('touchend',letGo);addEventListener('touchcancel',()=>{if(pull)pull.d=0;letGo()});
 if(!canSave)toast('This browser isn’t letting the chart save. Changes will be lost when you close it.');
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
