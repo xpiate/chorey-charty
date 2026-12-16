@@ -18,6 +18,7 @@
 - **Good attitude jar.** Each day has a little jar at the bottom of the chart (and on the Today view). Each tap adds glitter in the chart's background color, and 3 taps fill it: the jar sparkles, a "Behavior Bonus!" card pops up, and that day earns a behavior bonus. Every tap can be undone, and Clear Week empties the jars.
 - **Fireworks** when the last chore of a day is done, and a bigger fireworks finale when every sticker of the week is filled. Starting mid-week counts too: leave the earlier days empty, fill every day from then on, and the finale still plays. Dusty hops for every sticker. Turning on Reduce Motion keeps it calm.
 - **A fresh start each week.** **Clear Week** at the bottom of the page takes the stickers off and moves the chart to its next Monday-to-Sunday week (cleared mid-week, it moves to the coming Monday). Chores and checklists stay, and you can undo. Each chart keeps its own week, and when a new week starts the app offers to clear last week's stickers.
+- **Swipe down to refresh.** Pull down from the top of the page and Dusty comes down and hops while the app reloads with today's date. It also notices a new day on its own whenever it comes back on screen, and Dusty hops to show it.
 - **Works offline** once it's installed.
 
 <table>
